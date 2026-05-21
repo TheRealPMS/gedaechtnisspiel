@@ -1,0 +1,844 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gedächtnisübung</title>
+
+    <!-- PWA -->
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#7c3aed">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Gedächtnis">
+    <link rel="apple-touch-icon" href="icon.svg">
+
+    <style>
+        :root {
+            --bg: #0d1117;
+            --surface: #161b22;
+            --surface2: #21262d;
+            --border: #30363d;
+            --accent: #7c3aed;
+            --accent2: #a78bfa;
+            --teal: #0891b2;
+            --teal2: #67e8f9;
+            --green: #059669;
+            --red: #dc2626;
+            --amber: #d97706;
+            --text: #e6edf3;
+            --muted: #8b949e;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .screen {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            gap: 24px;
+            padding: 36px 32px;
+            width: 100%;
+            max-width: 540px;
+        }
+        .screen.active { display: flex; }
+
+        .title {
+            font-size: 2.2rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, var(--accent2), #60a5fa);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            letter-spacing: -0.5px;
+        }
+
+        .subtitle {
+            font-size: 0.9rem;
+            color: var(--muted);
+            text-align: center;
+            line-height: 1.6;
+        }
+
+        .section-label {
+            font-size: 0.72rem;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: 1.2px;
+        }
+
+        /* Toggle group */
+        .toggle-group {
+            display: flex;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 4px;
+            gap: 4px;
+        }
+        .toggle-btn {
+            padding: 9px 22px;
+            border: none;
+            border-radius: 9px;
+            background: transparent;
+            color: var(--muted);
+            font-size: 0.95rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .toggle-btn.active {
+            background: var(--accent);
+            color: white;
+            box-shadow: 0 2px 10px rgba(124,58,237,0.4);
+        }
+        .toggle-btn:hover:not(.active) { color: var(--text); }
+
+        /* Stepper */
+        .steppers-row {
+            display: flex;
+            gap: 20px;
+            justify-content: center;
+        }
+        .stepper-group {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+        }
+        .stepper {
+            display: flex;
+            align-items: center;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            overflow: hidden;
+        }
+        .stepper-btn {
+            width: 44px;
+            height: 46px;
+            border: none;
+            background: transparent;
+            color: var(--text);
+            font-size: 1.35rem;
+            line-height: 1;
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+        .stepper-btn:hover:not(:disabled) { background: var(--surface2); }
+        .stepper-btn:disabled { opacity: 0.22; cursor: not-allowed; }
+        .stepper-val {
+            min-width: 54px;
+            text-align: center;
+            font-size: 1.25rem;
+            font-weight: 700;
+            border-left: 1px solid var(--border);
+            border-right: 1px solid var(--border);
+            height: 46px;
+            line-height: 46px;
+            user-select: none;
+        }
+
+        .total-hint {
+            font-size: 0.78rem;
+            color: var(--muted);
+            text-align: center;
+        }
+
+        /* Buttons */
+        .btn {
+            padding: 12px 28px;
+            border: none;
+            border-radius: 10px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .btn-primary {
+            background: var(--accent);
+            color: white;
+            min-width: 180px;
+        }
+        .btn-primary:hover {
+            background: #6d28d9;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 16px rgba(124,58,237,0.35);
+        }
+        .btn-secondary {
+            background: var(--surface2);
+            color: var(--text);
+            border: 1px solid var(--border);
+        }
+        .btn-secondary:hover { border-color: var(--muted); }
+
+        /* Grid */
+        .grid { display: grid; gap: 10px; }
+        .grid-3 { grid-template-columns: repeat(3, 90px); }
+        .grid-4 { grid-template-columns: repeat(4, 76px); }
+
+        .cell {
+            aspect-ratio: 1;
+            background: var(--surface2);
+            border: 2px solid var(--border);
+            border-radius: 14px;
+            cursor: pointer;
+            transition: background 0.1s, border-color 0.1s, box-shadow 0.1s;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .cell.clickable { cursor: pointer; }
+        .cell.clickable:hover {
+            border-color: var(--muted);
+            background: #2d333b;
+        }
+        .cell.lit {
+            background: var(--accent);
+            border-color: var(--accent2);
+            box-shadow: 0 0 32px rgba(124,58,237,0.6);
+        }
+        .cell.lit-new {
+            background: var(--amber);
+            border-color: #fbbf24;
+            box-shadow: 0 0 32px rgba(217,119,6,0.6);
+        }
+        .cell.selected {
+            background: var(--teal);
+            border-color: var(--teal2);
+            box-shadow: 0 0 20px rgba(8,145,178,0.45);
+            cursor: default;
+        }
+
+        /* Status bar */
+        .status-bar {
+            text-align: center;
+            min-height: 54px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+        }
+        .status-main { font-size: 1.15rem; font-weight: 700; }
+        .status-sub  { font-size: 0.875rem; color: var(--muted); }
+
+        /* Round progress track */
+        .seq-track {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+            justify-content: center;
+            max-width: 400px;
+        }
+        .seq-seg {
+            height: 6px;
+            border-radius: 3px;
+            background: var(--border);
+            transition: background 0.25s;
+            flex: 1;
+            min-width: 18px;
+            max-width: 48px;
+        }
+        .seq-seg.done    { background: var(--green); }
+        .seq-seg.current { background: var(--accent); }
+
+        /* Within-round sequence dots (during playback & recall) */
+        .within-dots {
+            display: flex;
+            gap: 6px;
+            min-height: 10px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+        .within-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--border);
+            transition: background 0.15s;
+        }
+        .within-dot.watch-done { background: var(--accent2); }
+        .within-dot.watch-cur  { background: var(--accent); }
+        .within-dot.watch-new  { background: var(--amber); }
+        .within-dot.recall-done { background: var(--green); }
+        .within-dot.recall-cur  { background: var(--teal); }
+
+        /* Input progress dots */
+        .input-dots { display: flex; gap: 7px; min-height: 14px; flex-wrap: wrap; justify-content: center; }
+        .input-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: var(--border);
+            transition: background 0.15s;
+        }
+        .input-dot.filled { background: var(--teal); }
+
+        /* Undo button */
+        .undo-btn {
+            padding: 9px 20px;
+            background: var(--surface2);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: var(--muted);
+            font-size: 0.875rem;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .undo-btn:hover:not(:disabled) { color: var(--text); border-color: var(--muted); }
+        .undo-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+
+        /* Results */
+        .score-big {
+            font-size: 4.5rem;
+            font-weight: 900;
+            background: linear-gradient(135deg, var(--accent2), #60a5fa);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            line-height: 1;
+        }
+        .score-big.victory {
+            background: linear-gradient(135deg, #34d399, #60a5fa);
+            -webkit-background-clip: text;
+            background-clip: text;
+        }
+        .score-label { font-size: 0.85rem; color: var(--muted); margin-top: 6px; text-align: center; }
+
+        .result-list {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            max-height: 320px;
+            overflow-y: auto;
+        }
+        .result-item {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 12px 16px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-shrink: 0;
+        }
+        .result-item.correct { border-color: rgba(5,150,105,0.5); }
+        .result-item.wrong   { border-color: rgba(220,38,38,0.45); }
+
+        .result-num {
+            font-weight: 700;
+            font-size: 0.82rem;
+            color: var(--muted);
+            min-width: 52px;
+        }
+        .result-positions { display: flex; gap: 4px; flex: 1; flex-wrap: wrap; }
+        .result-pos {
+            width: 24px;
+            height: 24px;
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.72rem;
+            font-weight: 700;
+        }
+        .result-pos.ok   { background: var(--green); }
+        .result-pos.fail { background: var(--red); }
+
+        .result-icon { font-size: 1.2rem; }
+        .btn-row { display: flex; gap: 12px; }
+        .settings-block {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+        }
+    </style>
+</head>
+<body>
+
+<!-- ── HOME SCREEN ──────────────────────────────────────────────────────────── -->
+<div id="screen-home" class="screen active">
+    <div class="title">Gedächtnisübung</div>
+    <div class="subtitle">
+        Pro Runde kommt eine neue Folge hinzu.<br>
+        Du musst stets alle Folgen von Anfang an eingeben.
+    </div>
+
+    <div class="settings-block">
+        <div class="section-label">Rastergröße</div>
+        <div class="toggle-group" id="size-group">
+            <button class="toggle-btn active" onclick="selectSize(3,this)">3 × 3</button>
+            <button class="toggle-btn" onclick="selectSize(4,this)">4 × 4</button>
+        </div>
+    </div>
+
+    <div class="steppers-row">
+        <div class="stepper-group">
+            <div class="section-label">Runden</div>
+            <div class="stepper">
+                <button class="stepper-btn" id="sc-dec" onclick="changeSeqCount(-1)">−</button>
+                <div class="stepper-val" id="sc-val">5</div>
+                <button class="stepper-btn" id="sc-inc" onclick="changeSeqCount(+1)">+</button>
+            </div>
+        </div>
+        <div class="stepper-group">
+            <div class="section-label">Felder pro Folge</div>
+            <div class="stepper">
+                <button class="stepper-btn" id="sl-dec" onclick="changeSeqLen(-1)">−</button>
+                <div class="stepper-val" id="sl-val">3</div>
+                <button class="stepper-btn" id="sl-inc" onclick="changeSeqLen(+1)">+</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="total-hint" id="total-hint"></div>
+
+    <div class="settings-block">
+        <div class="section-label">Geschwindigkeit</div>
+        <div class="toggle-group" id="speed-group">
+            <button class="toggle-btn" onclick="selectSpeed('slow',this)">Langsam</button>
+            <button class="toggle-btn active" onclick="selectSpeed('normal',this)">Normal</button>
+            <button class="toggle-btn" onclick="selectSpeed('fast',this)">Schnell</button>
+        </div>
+    </div>
+
+    <button class="btn btn-primary" onclick="startGame()">Starten →</button>
+</div>
+
+<!-- ── GAME SCREEN ──────────────────────────────────────────────────────────── -->
+<div id="screen-game" class="screen">
+    <!-- Round progress -->
+    <div class="seq-track" id="seq-track"></div>
+
+    <div class="status-bar">
+        <div class="status-main" id="status-main"></div>
+        <div class="status-sub"  id="status-sub"></div>
+    </div>
+
+    <!-- Within-round sequence indicator -->
+    <div class="within-dots" id="within-dots"></div>
+
+    <div id="game-grid" class="grid"></div>
+
+    <div class="input-dots" id="input-dots"></div>
+
+    <div id="controls-row" style="display:none">
+        <button class="undo-btn" id="undo-btn" onclick="undo()" disabled>↩ Zurück</button>
+    </div>
+</div>
+
+<!-- ── RESULT SCREEN ────────────────────────────────────────────────────────── -->
+<div id="screen-result" class="screen">
+    <div class="title" id="result-title"></div>
+    <div>
+        <div class="score-big" id="score-big"></div>
+        <div class="score-label" id="score-label"></div>
+    </div>
+    <div class="result-list" id="result-list"></div>
+    <div class="btn-row">
+        <button class="btn btn-secondary" onclick="goHome()">Einstellungen</button>
+        <button class="btn btn-primary" onclick="startGame()">Nochmal →</button>
+    </div>
+</div>
+
+<script>
+// ── Timing profiles ───────────────────────────────────────────────────────────
+const SPEED = {
+    slow:   { litMs: 850, gapMs: 330, betweenMs: 750, preMs: 600 },
+    normal: { litMs: 620, gapMs: 210, betweenMs: 460, preMs: 480 },
+    fast:   { litMs: 310, gapMs: 100, betweenMs: 210, preMs: 260 },
+};
+
+// ── State ─────────────────────────────────────────────────────────────────────
+let gridSize     = 3;
+let speed        = 'normal';
+let seqCount     = 5;   // total rounds
+let seqLength    = 3;   // cells per sequence
+
+let sequences    = [];  // all sequences, generated once per game
+let userInputs   = [];  // inputs for the current round [seqIdx]
+let seqIdx       = 0;   // which sequence we're recalling right now
+let currentRound = 1;   // 1-indexed
+let watching     = false;
+
+const SC_MIN = 1, SC_MAX = 8;
+const SL_MIN = 2;
+function slMax() { return gridSize * gridSize; }
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+refreshSteppers();
+updateHint();
+
+// ── Settings ──────────────────────────────────────────────────────────────────
+function selectSize(size, btn) {
+    gridSize = size;
+    activateBtn(btn, 'size-group');
+    if (seqLength > slMax()) {
+        seqLength = slMax();
+        document.getElementById('sl-val').textContent = seqLength;
+    }
+    refreshSteppers();
+    updateHint();
+}
+
+function selectSpeed(s, btn) {
+    speed = s;
+    activateBtn(btn, 'speed-group');
+}
+
+function changeSeqCount(delta) {
+    seqCount = clamp(seqCount + delta, SC_MIN, SC_MAX);
+    document.getElementById('sc-val').textContent = seqCount;
+    refreshSteppers();
+    updateHint();
+}
+
+function changeSeqLen(delta) {
+    seqLength = clamp(seqLength + delta, SL_MIN, slMax());
+    document.getElementById('sl-val').textContent = seqLength;
+    refreshSteppers();
+    updateHint();
+}
+
+function refreshSteppers() {
+    document.getElementById('sc-dec').disabled = seqCount <= SC_MIN;
+    document.getElementById('sc-inc').disabled = seqCount >= SC_MAX;
+    document.getElementById('sl-dec').disabled = seqLength <= SL_MIN;
+    document.getElementById('sl-inc').disabled = seqLength >= slMax();
+}
+
+function updateHint() {
+    const total = seqCount * seqLength;
+    document.getElementById('total-hint').textContent =
+        `${seqCount} Runden · ${seqLength} Felder pro Folge · bis zu ${total} Felder in Runde ${seqCount}`;
+}
+
+function activateBtn(btn, groupId) {
+    document.getElementById(groupId).querySelectorAll('.toggle-btn')
+        .forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+}
+
+function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
+
+// ── Screens ───────────────────────────────────────────────────────────────────
+function showScreen(id) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+}
+function goHome() { showScreen('screen-home'); }
+
+// ── Game start ────────────────────────────────────────────────────────────────
+function startGame() {
+    sequences    = generateSequences();
+    currentRound = 1;
+    watching     = false;
+
+    showScreen('screen-game');
+    buildSeqTrack();
+    buildGrid();
+    setTimeout(startRound, SPEED[speed].preMs);
+}
+
+function generateSequences() {
+    const total = gridSize * gridSize;
+    return Array.from({ length: seqCount }, () => {
+        const pool = Array.from({ length: total }, (_, i) => i);
+        const seq  = [];
+        for (let i = 0; i < seqLength; i++) {
+            const r = Math.floor(Math.random() * pool.length);
+            seq.push(pool.splice(r, 1)[0]);
+        }
+        return seq;
+    });
+}
+
+// ── Round ─────────────────────────────────────────────────────────────────────
+async function startRound() {
+    userInputs = Array.from({ length: currentRound }, () => []);
+    seqIdx     = 0;
+
+    document.getElementById('controls-row').style.display = 'none';
+    document.getElementById('input-dots').innerHTML = '';
+
+    setRoundSegs(currentRound);
+    document.getElementById('status-main').textContent = `Runde ${currentRound} von ${seqCount}`;
+    document.getElementById('status-sub').textContent  =
+        currentRound === 1 ? '1 Folge' : `${currentRound} Folgen`;
+    setWithinDots('idle', -1, currentRound);
+    clearCells();
+
+    await delay(SPEED[speed].preMs * 0.7);
+    await runPlayback();
+    beginRecall();
+}
+
+// ── Playback ──────────────────────────────────────────────────────────────────
+function delay(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+async function runPlayback() {
+    watching = true;
+    const t = SPEED[speed];
+
+    for (let s = 0; s < currentRound; s++) {
+        const isNew = s === currentRound - 1;
+
+        setWithinDots('watch', s, currentRound);
+        document.getElementById('status-main').textContent =
+            `Folge ${s + 1} von ${currentRound}`;
+        document.getElementById('status-sub').textContent =
+            isNew ? '▶ Neu!' : 'Schau genau hin …';
+        clearCells();
+
+        if (s > 0) await delay(t.preMs * 0.55);
+
+        const litClass = isNew ? 'lit-new' : 'lit';
+        for (const idx of sequences[s]) {
+            cell(idx).classList.add(litClass);
+            await delay(t.litMs);
+            cell(idx).classList.remove(litClass);
+            await delay(t.gapMs);
+        }
+
+        if (s < currentRound - 1) await delay(t.betweenMs);
+    }
+
+    clearCells();
+    setWithinDots('idle', -1, currentRound);
+    watching = false;
+}
+
+// ── Recall ────────────────────────────────────────────────────────────────────
+function beginRecall() {
+    document.getElementById('controls-row').style.display = 'flex';
+    renderRecall();
+}
+
+function renderRecall() {
+    const inp = userInputs[seqIdx];
+
+    setWithinDots('recall', seqIdx, currentRound);
+    document.getElementById('status-main').textContent = `Gib Folge ${seqIdx + 1} ein`;
+    document.getElementById('status-sub').textContent  = `${inp.length} / ${seqLength} Felder`;
+    setInputDots(inp.length);
+    document.getElementById('undo-btn').disabled = inp.length === 0;
+
+    clearCells();
+    inp.forEach(i => cell(i).classList.add('selected'));
+    for (let i = 0; i < gridSize * gridSize; i++) {
+        if (!inp.includes(i)) cell(i).classList.add('clickable');
+    }
+}
+
+function handleClick(idx) {
+    if (watching) return;
+    const inp = userInputs[seqIdx];
+    if (inp.length >= seqLength || inp.includes(idx)) return;
+
+    inp.push(idx);
+    cell(idx).classList.remove('clickable');
+    cell(idx).classList.add('selected');
+    setInputDots(inp.length);
+    document.getElementById('status-sub').textContent = `${inp.length} / ${seqLength} Felder`;
+    document.getElementById('undo-btn').disabled = false;
+
+    if (inp.length === seqLength) {
+        for (let i = 0; i < gridSize * gridSize; i++) cell(i).classList.remove('clickable');
+        document.getElementById('undo-btn').disabled = true;
+        setTimeout(checkAndAdvance, 360);
+    }
+}
+
+function undo() {
+    const inp = userInputs[seqIdx];
+    if (!inp.length) return;
+    const removed = inp.pop();
+    cell(removed).classList.remove('selected');
+    cell(removed).classList.add('clickable');
+    setInputDots(inp.length);
+    document.getElementById('status-sub').textContent = `${inp.length} / ${seqLength} Felder`;
+    document.getElementById('undo-btn').disabled = inp.length === 0;
+}
+
+function checkAndAdvance() {
+    const exp     = sequences[seqIdx];
+    const got     = userInputs[seqIdx];
+    const correct = exp.every((v, i) => v === got[i]);
+
+    if (!correct) {
+        showResults(false);
+        return;
+    }
+
+    seqIdx++;
+    if (seqIdx >= currentRound) roundComplete();
+    else renderRecall();
+}
+
+async function roundComplete() {
+    clearCells();
+    document.getElementById('controls-row').style.display = 'none';
+    document.getElementById('input-dots').innerHTML = '';
+    document.getElementById('within-dots').innerHTML = '';
+
+    for (let i = 0; i < currentRound; i++) {
+        const seg = document.getElementById(`seg-${i}`);
+        if (seg) seg.className = 'seq-seg done';
+    }
+
+    if (currentRound >= seqCount) {
+        await delay(500);
+        showResults(true);
+        return;
+    }
+
+    document.getElementById('status-main').textContent = `Runde ${currentRound} geschafft!`;
+    document.getElementById('status-sub').textContent  = `Gleich kommt Runde ${currentRound + 1} …`;
+    await delay(1300);
+
+    currentRound++;
+    startRound();
+}
+
+// ── Results ───────────────────────────────────────────────────────────────────
+function showResults(victory) {
+    const roundsDone = victory ? seqCount : currentRound - 1;
+
+    document.getElementById('result-title').textContent =
+        victory ? 'Alle Runden geschafft!' : 'Leider daneben!';
+
+    const scorEl = document.getElementById('score-big');
+    scorEl.textContent = `${roundsDone}/${seqCount}`;
+    scorEl.className   = victory ? 'score-big victory' : 'score-big';
+
+    document.getElementById('score-label').textContent =
+        victory
+            ? 'Runden gemeistert'
+            : `Runde ${currentRound} hat nicht geklappt`;
+
+    const list = document.getElementById('result-list');
+    list.innerHTML = '';
+
+    const showCount = seqIdx + 1;
+    for (let s = 0; s < showCount; s++) {
+        const exp   = sequences[s];
+        const got   = userInputs[s] || [];
+        const allOk = exp.every((v, i) => v === got[i]);
+
+        const item = document.createElement('div');
+        item.className = `result-item ${allOk ? 'correct' : 'wrong'}`;
+
+        const num = document.createElement('div');
+        num.className   = 'result-num';
+        num.textContent = `Folge ${s + 1}`;
+
+        const positions = document.createElement('div');
+        positions.className = 'result-positions';
+        for (let p = 0; p < seqLength; p++) {
+            const pos = document.createElement('div');
+            pos.className   = `result-pos ${got[p] === exp[p] ? 'ok' : 'fail'}`;
+            pos.textContent = got[p] === exp[p] ? '✓' : '✗';
+            positions.appendChild(pos);
+        }
+
+        const icon = document.createElement('div');
+        icon.className   = 'result-icon';
+        icon.textContent = allOk ? '✅' : '❌';
+
+        item.append(num, positions, icon);
+        list.appendChild(item);
+    }
+
+    showScreen('screen-result');
+}
+
+// ── UI helpers ────────────────────────────────────────────────────────────────
+function buildSeqTrack() {
+    const track = document.getElementById('seq-track');
+    track.innerHTML = '';
+    for (let i = 0; i < seqCount; i++) {
+        const seg = document.createElement('div');
+        seg.className = 'seq-seg';
+        seg.id = `seg-${i}`;
+        track.appendChild(seg);
+    }
+}
+
+function setRoundSegs(round) {
+    for (let i = 0; i < seqCount; i++) {
+        const seg = document.getElementById(`seg-${i}`);
+        if (!seg) continue;
+        seg.className = 'seq-seg';
+        if (i < round - 1)        seg.classList.add('done');
+        else if (i === round - 1) seg.classList.add('current');
+    }
+}
+
+function setWithinDots(mode, current, total) {
+    const c = document.getElementById('within-dots');
+    c.innerHTML = '';
+    if (mode === 'idle' || total <= 0) return;
+    for (let i = 0; i < total; i++) {
+        const d = document.createElement('div');
+        d.className = 'within-dot';
+        if (mode === 'watch') {
+            if (i < current)        d.classList.add('watch-done');
+            else if (i === current) d.classList.add(i === total - 1 ? 'watch-new' : 'watch-cur');
+        } else if (mode === 'recall') {
+            if (i < current)        d.classList.add('recall-done');
+            else if (i === current) d.classList.add('recall-cur');
+        }
+        c.appendChild(d);
+    }
+}
+
+function buildGrid() {
+    const el = document.getElementById('game-grid');
+    el.className = `grid grid-${gridSize}`;
+    el.innerHTML = '';
+    for (let i = 0; i < gridSize * gridSize; i++) {
+        const c = document.createElement('div');
+        c.className = 'cell';
+        c.id = `c${i}`;
+        c.addEventListener('click', () => handleClick(i));
+        c.addEventListener('touchstart', (e) => { e.preventDefault(); handleClick(i); }, { passive: false });
+        el.appendChild(c);
+    }
+}
+
+function cell(i) { return document.getElementById(`c${i}`); }
+
+function clearCells() {
+    for (let i = 0; i < gridSize * gridSize; i++) cell(i).className = 'cell';
+}
+
+function setInputDots(filled) {
+    const c = document.getElementById('input-dots');
+    c.innerHTML = '';
+    for (let i = 0; i < seqLength; i++) {
+        const d = document.createElement('div');
+        d.className = `input-dot${i < filled ? ' filled' : ''}`;
+        c.appendChild(d);
+    }
+}
+
+// ── Service Worker ────────────────────────────────────────────────────────────
+if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js');
+    });
+}
+</script>
+</body>
+</html>
